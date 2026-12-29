@@ -1,0 +1,25 @@
+# HTTPS front door for the knowledge server, sync webhook and console.
+# PUBLIC_HOST: the name developers and GitLab use, e.g. repo-agent.internal.example.com
+# CADDY_TLS:   "internal" = Caddy's own CA (each developer machine must trust it),
+#              or an email address for automatic Let's Encrypt certificates (needs public DNS),
+#              or replace the tls line with your corporate certificate:  tls /certs/cert.pem /certs/key.pem
+{$PUBLIC_HOST:localhost} {
+	tls {$CADDY_TLS:internal}
+	encode gzip
+
+	handle /hooks/* {
+		reverse_proxy sync:8001
+	}
+	handle /sync* {
+		reverse_proxy sync:8001
+	}
+	@api path /mcp /mcp/* /admin/* /v1/* /continue/* /health
+	handle @api {
+		reverse_proxy agent-api:8000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy web-ui:80
+	}
+}

@@ -1,0 +1,12 @@
+{
+  "acp.agents": {
+    "Kiro Agent": {
+      "command": "__KIRO_CLI_PATH__",
+      "args": ["acp"],
+      "env": {
+        "REPO_AGENT_TOKEN": "__REPO_AGENT_TOKEN__"
+      }
+    }
+  },
+  "acp.autoApprovePermissions": "ask"
+}

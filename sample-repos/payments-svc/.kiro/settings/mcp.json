@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "repo-knowledge": {
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer ${REPO_AGENT_TOKEN}",
+        "X-Client-IDE": "kiro",
+        "X-Repo-Agent-Repos": "payments-svc"
+      },
+      "disabled": false
+    }
+  }
+}

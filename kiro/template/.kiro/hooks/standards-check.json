@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "standards-check",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(py|ts|tsx|js|jsx|java|go|cs|sql)$",
+      "action": {
+        "type": "agent",
+        "prompt": "You just changed {{filePath}}. Check that change against our coding standard: call standards_for with the file's language and the constructs it uses, then list any violations with clause IDs and line numbers and propose minimal fixes as a diff. If there are none, reply in one line that it complies."
+      }
+    }
+  ]
+}

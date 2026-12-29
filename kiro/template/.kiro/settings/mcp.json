@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "repo-knowledge": {
+      "url": "__REPO_AGENT_URL__/mcp",
+      "headers": {
+        "Authorization": "Bearer ${REPO_AGENT_TOKEN}",
+        "X-Client-IDE": "kiro",
+        "X-Repo-Agent-Repos": "__REPO_NAME__"
+      },
+      "disabled": false
+    }
+  }
+}

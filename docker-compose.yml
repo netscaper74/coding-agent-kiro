@@ -1,0 +1,98 @@
+name: coding-agent-demo
+
+x-app: &app
+  build: .
+  image: coding-agent-demo:latest
+  env_file: .env
+  environment:
+    CONFIG_DIR: /config
+  volumes:
+    - ./config:/config:ro
+    - ./sample-repos:/data/sample-repos:ro
+    - ./standards:/data/standards:ro
+    - ./eval:/eval:ro
+  restart: unless-stopped
+
+services:
+  # Knowledge server: MCP endpoint for Kiro (/mcp), console API (/admin), telemetry.
+  # Also keeps the optional OpenAI-compatible endpoint (/v1) for Continue.
+  agent-api:
+    <<: *app
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Sync worker: GitLab push webhook (/hooks/gitlab) + diff-based incremental ingest,
+  # with a poll every INGEST_INTERVAL_SECONDS as a safety net.
+  sync:
+    <<: *app
+    command: ["uvicorn", "codeagent.sync.app:app", "--host", "0.0.0.0", "--port", "8001", "--proxy-headers"]
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Monitoring console (static files; /api proxied to agent-api).
+  web-ui:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./web-ui:/usr/share/nginx/html:ro
+      - ./web-ui/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      agent-api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # HTTPS front door. Kiro accepts plain HTTP only for localhost, so any shared setup needs this.
+  #   docker compose --profile https up -d
+  # Routes /mcp, /admin, /v1, /health -> agent-api; /hooks, /sync -> sync; everything else -> console.
+  proxy:
+    image: caddy:2.8-alpine
+    profiles: ["https"]
+    env_file: .env
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      agent-api:
+        condition: service_healthy
+      sync:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # One-shot tools:  docker compose run --rm eval   |   docker compose run --rm seed [--purge]
+  #                  docker compose run --rm ingest [--repo NAME] [--full]
+  eval:
+    <<: *app
+    profiles: ["tools"]
+    restart: "no"
+    command: ["python", "-m", "codeagent.eval"]
+
+  seed:
+    <<: *app
+    profiles: ["tools"]
+    restart: "no"
+    entrypoint: ["python", "-m", "codeagent.seed"]
+    command: []
+
+  ingest:
+    <<: *app
+    profiles: ["tools"]
+    restart: "no"
+    entrypoint: ["python", "-m", "codeagent.ingest"]
+    command: []
+
+volumes:
+  caddy-data:
